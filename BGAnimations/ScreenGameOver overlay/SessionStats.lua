@@ -49,7 +49,6 @@ AddText(ScreenString("ThisSession"), 0, 18, 0.95)
 local rows = {
 	{ "💿", ("%d %s"):format(songsPlayed, ScreenString(songsPlayed == 1 and "SongSingular" or "SongPlural")) },
 	{ "👟", ("%s %s"):format(Format.Count(notesHit), ScreenString("Steps")) },
-	{ "⏱", Format.Time(songTime) },
 }
 for i,row in ipairs(rows) do
 	local y = 20 + i*28
@@ -58,7 +57,9 @@ for i,row in ipairs(rows) do
 end
 
 -- session bar: the whole width is the session, the fill is time spent in songs
-local bar_y = 138
+local bar_y = 132
+
+AddText(ScreenString("SongTimeOfSession"), 0, bar_y - 24, 0.85)
 
 af[#af+1] = Def.Quad{
 	InitCommand=function(self) self:y(bar_y):zoomto(bar_w + 2, bar_h + 2):diffuse(color("#000000aa")) end
@@ -86,8 +87,8 @@ if activeTime >= 60 then
 	AddText(ScreenString("NotesPerMinute"), 0, 170, 0.85)
 
 	local columns = {
-		{ "⏱", NotesPerMinute(activeTime), -bar_w/4 },
-		{ "💿", NotesPerMinute(songTime),     bar_w/4 },
+		{ "💿", NotesPerMinute(songTime),   -bar_w/4 },
+		{ "⏱", NotesPerMinute(activeTime),  bar_w/4 },
 	}
 	for column in ivalues(columns) do
 		AddIcon(column[1], column[3], 196)
