@@ -13,8 +13,6 @@ local input = function(event)
 	end
 	
 	if event.type ~= "InputEventType_Release" then
-		sortmenu:playcommand("SetNFCBindingPlayer", {Player=event.PlayerNumber})
-
 		if event.GameButton == "MenuRight" or event.GameButton == "MenuDown" then
 			sort_wheel:scroll_by_amount(1)
 			sortmenu:GetChild("change_sound"):play()

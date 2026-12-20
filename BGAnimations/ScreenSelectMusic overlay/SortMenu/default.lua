@@ -431,11 +431,17 @@ local t = Def.ActorFrame {
 				{
 					{ {"NFC", "BindCard"}, function()
 						local screen = SCREENMAN:GetTopScreen()
+						if not (screen.CanUseNFC and screen:CanUseNFC()) then
+							return false
+						end
 
-						local player = sort_wheel.nfc_binding_player
-						return player and PROFILEMAN:IsPersistentProfile(player)
-							and not PROFILEMAN:ProfileWasLoadedFromMemoryCard(player)
-							and screen.CanUseNFC and screen:CanUseNFC()
+						for player in ivalues(GAMESTATE:GetHumanPlayers()) do
+							if PROFILEMAN:IsPersistentProfile(player)
+								and not PROFILEMAN:ProfileWasLoadedFromMemoryCard(player) then
+								return true
+							end
+						end
+						return false
 					end },
 					{ {"GrooveStats", "Leaderboard"}, function() return GAMESTATE:GetCurrentSong() ~= nil end },
 					{ {"GrooveStats", "GrooveStatsLogin"} },
@@ -490,19 +496,6 @@ local t = Def.ActorFrame {
 	EnterCategoryMessageCommand=function(self, params)
 		self:playcommand("ToggleCategory", params)
 	end,
-	CodeMessageCommand=function(self, params)
-		if params.Name:match("^SortList") then
-			sort_wheel.nfc_binding_player = params.PlayerNumber
-		end
-	end,
-
-	SetNFCBindingPlayerCommand=function(self, params)
-		if sort_wheel.nfc_binding_player ~= params.Player then
-			sort_wheel.nfc_binding_player = params.Player
-			self:playcommand("AssessAvailableChoices")
-		end
-	end,
-
 	DirectInputToSortMenuCommand=function(self)
 		local screen = SCREENMAN:GetTopScreen()
 		local overlay = self:GetParent()

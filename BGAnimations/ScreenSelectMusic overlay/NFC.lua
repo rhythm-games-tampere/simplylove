@@ -93,6 +93,7 @@ return Def.ActorFrame{
 	BeginNFCBindingMessageCommand=function(self, params)
 		if not PROFILEMAN:IsPersistentProfile(params.Player)
 			or PROFILEMAN:ProfileWasLoadedFromMemoryCard(params.Player) then
+			SM(ToEnumShortString(params.Player) .. " needs a local profile to bind an NFC card.")
 			return
 		end
 
