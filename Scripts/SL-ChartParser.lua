@@ -345,15 +345,8 @@ ParseChartInfo = function(steps, pn)
 	SL[pn].Streams.NPSperMeasure = steps:GetNpsPerMeasure(player)
 	SL[pn].Streams.PeakNPS = steps:GetPeakNps(player)
 
-	local techCounts = steps:GetTechCounts(player)
-	SL[pn].Streams.Crossovers = techCounts:GetValue("TechCountsCategory_Crossovers")
-	SL[pn].Streams.Footswitches = techCounts:GetValue("TechCountsCategory_Footswitches")
-	SL[pn].Streams.Sideswitches = techCounts:GetValue("TechCountsCategory_Sideswitches")
-	SL[pn].Streams.Jacks = techCounts:GetValue("TechCountsCategory_Jacks")
-	SL[pn].Streams.Brackets = techCounts:GetValue("TechCountsCategory_Brackets")
-	SL[pn].Streams.Doublesteps = techCounts:GetValue("TechCountsCategory_Doublesteps")
-
-	SL[pn].Streams.TechNotation = SLTechNotation_Format(steps, pn, TechNotationVerboseKey)
+	-- looked up only: the pattern info pane queues the chart it settles on
+	SL[pn].Streams.TechItems = SLTechItems(steps, player, false)
 end
 
 -- Computing the GrooveStats hash requires decompressing the chart's NoteData, which is expensive.

@@ -247,32 +247,6 @@ af2[#af2+1] = Def.ActorFrame{
 		self:visible(showPatternInfo)
 	end,
 
-	-- Tech notation, identical placement as the Peak NPS text
-	LoadFont("Common Normal") .. {
-		Text = "",
-		InitCommand=function(self)
-			self:horizalign(left):zoom(0.8)
-
-			if GAMESTATE:GetNumSidesJoined() == 1 then
-				self:maxwidth(width)
-			else
-				self:maxwidth(133)
-			end
-			
-			if player == PLAYER_1 then
-				self:addx(36):addy(-41)
-			else
-				self:addx(-143):addy(-41)
-			end
-
-			-- We want black text in Rainbow mode except during HolidayCheer(), white otherwise.
-			self:diffuse((ThemePrefs.Get("RainbowMode") and not HolidayCheer()) and {0, 0, 0, 1} or {1, 1, 1, 1})
-		end,
-		RedrawCommand=function(self)
-			self:settext(SL[pn].Streams.TechNotation)
-		end
-	},
-
 	-- Background for the additional chart info.
 	-- Only shown in 1 Player mode
 	Def.Quad{
@@ -287,50 +261,132 @@ af2[#af2+1] = Def.ActorFrame{
 
 local af3 = af2[#af2]
 
-local layout = {
-	{"Crossovers", "Footswitches"},
-	{"Sideswitches", "Jacks"},
-	{"Brackets", "Doublesteps"},
+-- Waits for the wheel to rest on a chart: queueing and drawing every chart
+-- scrolled past costs frames.
+af3.RedrawCommand = function(self)
+	self:stoptweening():sleep(0.15):queuecommand("TechPoll")
+end
+af3.TechPollCommand = function(self)
+	local steps = GAMESTATE:GetCurrentSteps(player)
+	if not steps then return end
+	SL[pn].Streams.TechItems = SLTechItems(steps, player)
+	self:playcommand("DrawTech")
+	if SL[pn].Streams.TechItems == nil then self:sleep(0.25):queuecommand("TechPoll") end
+end
+
+-- Tech lanes: a cell per measure, placed in time like the density graph's.
+local MaxLanes = 6
+local LanePad = 3
+local LaneGap = 2
+local LabelZoom = 0.45
+local CellColor = {0, 0.678, 0.753}
+
+local lanes = Def.ActorFrame{
+	Name="TechLanes",
+	InitCommand=function(self)
+		self:xy(-width/2, -height/2)
+	end,
+	HideCommand=function(self)
+		self:visible(false)
+	end,
+	RedrawCommand=function(self)
+		self:visible(false)
+	end,
+	DrawTechCommand=function(self)
+		local song = GAMESTATE:GetCurrentSong()
+		local steps = GAMESTATE:GetCurrentSteps(player)
+		local items = {}
+		local techItems = SL[pn].Streams.TechItems
+		for i, item in ipairs(type(techItems) == "table" and techItems or {}) do
+			if i > MaxLanes then break end
+			items[i] = item
+		end
+		self:visible(song ~= nil and steps ~= nil and #items > 0)
+		if not self:GetVisible() then return end
+
+		local timing = steps:GetTimingData()
+		local first = math.min(timing:GetElapsedTimeFromBeat(0), 0)
+		local last = song:GetLastSecond()
+		local x = function(measure)
+			local t = timing:GetElapsedTimeFromBeat((measure - 1) * 4)
+			return clamp(scale(t, first, last, 0, width), 0, width)
+		end
+
+		local n = #items
+		local h = math.min(10, math.floor((height - 2*LanePad - LaneGap*(n-1)) / n))
+		local top = (height - n*h - LaneGap*(n-1)) / 2
+		local laneMax = 1
+		for _, item in ipairs(items) do
+			for _, bin in ipairs(item.bins) do laneMax = math.max(laneMax, bin[2]) end
+		end
+
+		local verts = {}
+		local quad = function(x0, x1, y, c)
+			verts[#verts+1] = {{x0, y, 0}, c}
+			verts[#verts+1] = {{x1, y, 0}, c}
+			verts[#verts+1] = {{x1, y + h, 0}, c}
+			verts[#verts+1] = {{x0, y + h, 0}, c}
+		end
+		for i, item in ipairs(items) do
+			local y = top + (i-1) * (h + LaneGap)
+			quad(0, width, y, {1, 1, 1, 0.05})
+			for _, bin in ipairs(item.bins) do
+				local x0 = x(bin[1])
+				local c = {CellColor[1], CellColor[2], CellColor[3], 0.35 + 0.65 * bin[2] / laneMax}
+				quad(x0, math.max(x(bin[1] + 1), x0 + 1), y, c)
+			end
+		end
+		self:GetChild("Cells"):SetNumVertices(#verts):SetVertices(verts)
+
+		for i = 1, MaxLanes do
+			local label = self:GetChild("Lane"..i)
+			label:visible(i <= n)
+			if i <= n then
+				label:y(top + (i-1) * (h + LaneGap) + h/2)
+				label:GetChild("Code"):settext(items[i].code)
+				label:GetChild("Count"):settext(items[i].count)
+				for _, side in ipairs({"Code", "Count"}) do
+					local text = label:GetChild(side)
+					label:GetChild(side.."Bg"):zoomto(text:GetZoomedWidth() + 4, h)
+				end
+			end
+		end
+	end,
+
+	Def.ActorMultiVertex{
+		Name="Cells",
+		InitCommand=function(self)
+			self:SetDrawState({Mode="DrawMode_Quads"})
+		end,
+	},
 }
 
-local colSpacing = autoStyle and 200 or 150
-local rowSpacing = 20
-
-for i, row in ipairs(layout) do
-	for j, col in pairs(row) do
-		af3[#af3+1] = LoadFont("Common normal")..{
-			Text="0",
-			Name=col .. "Value",
-			InitCommand=function(self)
-				local textHeight = 17 -- TODO: remove? This is unused
-				local textZoom = 0.8
-				self:zoom(textZoom):horizalign(right)
-				self:xy(-width/2 + 40, -height/2 + 13)
-				self:addx((j-1)*colSpacing )
-				self:addy((i-1)*rowSpacing)
-			end,
-			HideCommand=function(self)
-				self:settext("0")
-			end,
-			RedrawCommand=function(self)
-				self:settext(SL[pn].Streams[col])
-			end
-		}
-
-		af3[#af3+1] = LoadFont("Common Normal")..{
-			Text=THEME:GetString("TechCategory", col),
-			Name=col,
-			InitCommand=function(self)
-				local textHeight = 17 -- TODO: remove? This is unused
-				local textZoom = 0.8
-				self:maxwidth(width/textZoom):zoom(textZoom):horizalign(left)
-				self:xy(-width/2 + 50, -height/2 + 13)
-				self:addx((j-1)*colSpacing)
-				self:addy((i-1)*rowSpacing)
-			end,
-		}
-
-	end
+for i = 1, MaxLanes do
+	lanes[#lanes+1] = Def.ActorFrame{
+		Name="Lane"..i,
+		Def.Quad{ Name="CodeBg", InitCommand=function(self) self:horizalign(left):diffuse(0, 0, 0, 0.6) end },
+		Def.Quad{ Name="CountBg", InitCommand=function(self) self:horizalign(right):x(width):diffuse(0, 0, 0, 0.6) end },
+		LoadFont("Common Normal")..{
+			Name="Code",
+			InitCommand=function(self) self:horizalign(left):x(2):zoom(LabelZoom) end,
+		},
+		LoadFont("Common Normal")..{
+			Name="Count",
+			InitCommand=function(self) self:horizalign(right):x(width - 2):zoom(LabelZoom):diffusealpha(0.8) end,
+		},
+	}
 end
+
+af3[#af3+1] = lanes
+
+af3[#af3+1] = LoadFont("Common Normal")..{
+	Name="TechStatus",
+	InitCommand=function(self) self:zoom(0.8):diffusealpha(0.5) end,
+	HideCommand=function(self) self:settext("") end,
+	RedrawCommand=function(self) self:settext("") end,
+	DrawTechCommand=function(self)
+		self:settext(SLTechStatus(SL[pn].Streams.TechItems, true) or "")
+	end,
+}
 
 return af

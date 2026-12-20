@@ -18,7 +18,9 @@ local function Draw(self, song, steps)
 		self:y(0)
 	end
 
-	self:settext(SLTechNotation_Format(steps, pn, ThemePrefs.Get("MusicWheelTechNotation")))
+	local items = SLTechLineItems(steps, player, false)
+	SLTechLine_Set(self, items)
+	SLTechWheelWaiting[self] = items == nil and { steps=steps, player=player, at=GetTimeSinceStart() + 0.3 } or nil
 	self:visible(true)
 end
 
@@ -26,7 +28,7 @@ return MusicWheelItem(player, Def.BitmapText {
 	Font = "Common Normal",
 	Text = "",
 	InitCommand = function(self)
-		self:visible(false):horizalign(right):zoom(0.6)
+		self:visible(false):horizalign(right):zoom(0.6):maxwidth(WideScale(150, 200) / 0.6)
 		if DarkUI() then self:diffuse(0, 0, 0, 1) end
 	end,
 	Draw = Draw,
