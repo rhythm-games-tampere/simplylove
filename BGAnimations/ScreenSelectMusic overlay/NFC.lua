@@ -59,8 +59,12 @@ local function input(event)
 	if event.GameButton == "Back" or event.GameButton == "Select" then
 		close()
 	elseif not bindingPlayer and uid then
-		local player = event.GameButton == "Start" and event.PlayerNumber
-			or sideForButton[event.GameButton] or sideForButton[event.button]
+		local player
+		if event.GameButton == "Start" then
+			player = event.PlayerNumber
+		elseif event.DeviceInput.device == "InputDevice_Key" then
+			player = sideForButton[event.GameButton] or sideForButton[event.button]
+		end
 
 		if player == PLAYER_1 or player == PLAYER_2 then
 			if screen:SwitchNFCProfile(uid, player) then
