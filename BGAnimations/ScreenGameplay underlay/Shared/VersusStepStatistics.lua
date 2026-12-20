@@ -45,6 +45,7 @@ if not ShouldDisplayStats() then
 end
 
 local af = Def.ActorFrame{
+    Name="VersusStepStats",
     InitCommand=function(self)
 		self:Center()
     end
@@ -91,6 +92,7 @@ for player in ivalues(Players) do
         -- Add a score to Step Stats if it's hidden by the NPS graph, alternate position or we're in Tournament Mode.
         if score then
             af[#af+1] = GameplayScoreBase(player) .. {
+                Name = ToEnumShortString(player).."Score",
                 InitCommand = function(self)
                     self:zoom(0.25)
                     if player == PLAYER_1 then

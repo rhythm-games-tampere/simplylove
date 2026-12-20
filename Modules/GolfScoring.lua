@@ -397,8 +397,15 @@ local function findScoreActor(pn, suffix)
 	local underlay = screen:GetChild("Underlay")
 	if not hasMethod(underlay, "GetChild") then return nil end
 	local actor = underlay:GetChild(pn .. suffix)
-	if not hasMethod(actor, "visible") then return nil end
-	return actor
+	if hasMethod(actor, "visible") then return actor, 0, 0 end
+
+	-- versus draws alternate-position scores inside its centre pane
+	local versus = underlay:GetChild("VersusStepStats")
+	if hasMethod(versus, "GetChild") then
+		actor = versus:GetChild(pn .. suffix)
+		if hasMethod(actor, "visible") then return actor, versus:GetX(), versus:GetY() end
+	end
+	return nil
 end
 
 local function setScoreVisible(pn, visible)
@@ -417,14 +424,18 @@ local function makePlayerDisplay(pn)
 	-- Flash text goes to the right of P1's score, left of P2's score
 	local flashOffsetX = (player == PLAYER_1) and 48 or -108
 
-	-- Put this actor where the host theme's score is, falling back to Simply Love's coords.
+	-- Hidden when the host theme draws no score. Returns the score's zoom relative to stock and
+	-- whether extraX was applied.
 	local function positionToScore(self, extraX)
-		local realScore = findScoreActor(pn, "Score")
-		if realScore then
-			self:xy(realScore:GetX() + (extraX or 0), realScore:GetY())
-		else
-			self:xy(scorePos[player].x + (extraX or 0), scorePos[player].y)
-		end
+		local realScore, ox, oy = findScoreActor(pn, "Score")
+		self:visible(realScore ~= nil)
+		if not realScore then return end
+
+		local scale = realScore:GetZoom() / 0.5
+		local x = realScore:GetX() + (extraX or 0)
+		local beside = (ox == 0 and oy == 0 and x >= 40 and x <= _screen.w - 4)
+		self:xy(ox + realScore:GetX() + (beside and extraX or 0), oy + realScore:GetY())
+		return scale, beside
 	end
 
 	return Def.ActorFrame{
@@ -508,7 +519,10 @@ local function makePlayerDisplay(pn)
 				self:diffuse(0.2, 0.8, 0.2, 1)
 				self:settext("0")
 			end,
-			GolfPositionCommand=function(self) positionToScore(self) end,
+			GolfPositionCommand=function(self)
+				local scale = positionToScore(self)
+				if scale then self:zoom(0.5 * scale) end
+			end,
 			GolfUpdateCommand=function(self)
 				self:settext(Golf.FormatScore(state.totalStrokes))
 			end,
@@ -521,7 +535,13 @@ local function makePlayerDisplay(pn)
 				self:zoom(1)
 				self:diffuse(0.4, 0.75, 0.4, 1)
 			end,
-			GolfPositionCommand=function(self) positionToScore(self, flashOffsetX) end,
+			GolfPositionCommand=function(self)
+				local scale, beside = positionToScore(self, flashOffsetX)
+				if not scale then return end
+				self:zoom(beside and 1 or math.max(scale, 0.75))
+				-- the score's numerals hang about 12 px below its y at stock zoom
+				if not beside then self:addy(12 * scale + 3) end
+			end,
 			GolfFlashCommand=function(self, params)
 				self:finishtweening()
 				self:settext(params.text)
